@@ -5711,12 +5711,55 @@ tr.is-selected > td {
 }
 
 /* Survey sources: submissions per quarter under the total, and the note on links per quarter. */
-.survey-source-per-quarter {
+.survey-source-per-quarter,
+.survey-source-per-language {
   color: #5b6f86;
   font-size: 12px;
   font-weight: 700;
 }
 
+.survey-source-per-language {
+  display: grid;
+  gap: 1px;
+}
+
+/* One link and QR code per language: Tiếng Việt above English. */
+.survey-source-link {
+  gap: 10px;
+}
+
+.survey-source-link-lang {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  min-width: 0;
+}
+
+.survey-source-link-lang + .survey-source-link-lang {
+  border-top: 1px dashed var(--line-soft);
+  padding-top: 10px;
+}
+
+.survey-source-link-preview-line {
+  align-items: baseline;
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Same side padding as the quarter picker above and the list below. */
 .survey-sources-link-help {
-  margin: -6px 0 14px;
+  margin: 0;
+  padding: 12px 20px 0;
+}
+
+.survey-sources-link-help + .survey-sources-link-help {
+  padding-top: 6px;
+}
+
+@media (max-width: 1100px) {
+  .survey-sources-link-help {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
 }

@@ -243,6 +243,8 @@ export type SurveySource = {
   note: string | null
   // In the selected survey quarter (every quarter when none is selected).
   submissionCount: number
+  // submissionCount split by the language the survey was taken in.
+  submissionCountsByLanguage: SubmissionCountsByLanguage
   // Per survey quarter, e.g. { "2026Q3": 2, "2026Q4": 5 }.
   submissionCountsByVersion: Record<string, number>
   // In every quarter; a source can only be deleted while this is 0.
@@ -251,8 +253,13 @@ export type SurveySource = {
   updatedBy: AdminPerson | null
 }
 
+// Submissions by the language the survey was taken in (the language shown when it was sent,
+// not the link that was opened).
+export type SubmissionCountsByLanguage = { en: number; vi: number }
+
 export type SurveySourceList = {
   items: SurveySource[]
+  unattributedByLanguage: SubmissionCountsByLanguage
   unattributedByVersion: Record<string, number>
   unattributedSubmissions: number
 }

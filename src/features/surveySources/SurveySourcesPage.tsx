@@ -6,10 +6,10 @@ import { formatDateTime, formatNumber } from '@/lib/format'
 import { personName } from '@/lib/roles'
 import { copyText, downloadQrCode } from '@/lib/shareLink'
 import { useDialogKeyboard } from '@/lib/useDialogKeyboard'
-import type { SurveyQuarterAdmin, SurveySource, SurveySourceList } from '@/types'
+import type { SubmissionCountsByLanguage, SurveyQuarterAdmin, SurveySource, SurveySourceList } from '@/types'
 import { SurveySourceFormDialog, type SurveySourceFormValues } from './SurveySourceFormDialog'
 import { SurveySourceHistoryDialog } from './SurveySourceHistoryDialog'
-import { shortQuarterLabel, SOURCE_LINK_DEFAULT_VERSION, surveySourceQrFileName, surveySourceUrl } from './surveySourceLinks'
+import { shortQuarterLabel, SOURCE_LINK_DEFAULT_VERSION, SOURCE_LINK_LANGUAGES, surveySourceQrFileName, surveySourceUrl, type SourceLinkLanguage } from './surveySourceLinks'
 
 type FormState = { source: SurveySource | null }
 type ConfirmState = { action: 'disable' | 'delete'; source: SurveySource }
@@ -39,6 +39,21 @@ function defaultQuarter(quarters: SurveyQuarterAdmin[]) {
 // Shown under the selected quarter's count once there are submissions in any quarter.
 function AllQuartersCount({ total }: { total: number }) {
   return total ? <small className="survey-source-per-quarter">Tất cả quý: {formatNumber(total)}</small> : null
+}
+
+// The selected quarter's count by the language the survey was taken in.
+function LanguageCounts({ counts }: { counts: SubmissionCountsByLanguage | undefined }) {
+  if (!counts || counts.vi + counts.en === 0) return null
+  return (
+    <small className="survey-source-per-language">
+      <span>Tiếng Việt: {formatNumber(counts.vi)}</span>
+      <span>English: {formatNumber(counts.en)}</span>
+    </small>
+  )
+}
+
+function languageName(language: SourceLinkLanguage) {
+  return SOURCE_LINK_LANGUAGES.find((item) => item.language === language)?.name ?? language
 }
 
 function ConfirmDialog({ busy, confirm, error, onClose, onConfirm }: { busy: boolean; confirm: ConfirmState; error: string; onClose: () => void; onConfirm: () => void }) {
@@ -131,19 +146,19 @@ export function SurveySourcesPage({ canEdit, onShowSubmissions, tabs }: { canEdi
     setDialogError('')
   }
 
-  async function copyLink(source: SurveySource) {
+  async function copyLink(source: SurveySource, language: SourceLinkLanguage) {
     try {
-      await copyText(surveySourceUrl(source.code, selectedVersion))
-      setNotice(`Đã sao chép link ${linkLabel} của nguồn “${source.name}”.`)
+      await copyText(surveySourceUrl(source.code, selectedVersion, language))
+      setNotice(`Đã sao chép link ${languageName(language)} ${linkLabel} của nguồn “${source.name}”.`)
     } catch {
       setNotice('Không thể sao chép link trên trình duyệt này.')
     }
   }
 
-  async function downloadQr(source: SurveySource) {
+  async function downloadQr(source: SurveySource, language: SourceLinkLanguage) {
     try {
-      await downloadQrCode(surveySourceUrl(source.code, selectedVersion), surveySourceQrFileName(source.code, selectedVersion))
-      setNotice(`Đã tải mã QR ${linkLabel} của nguồn “${source.name}”.`)
+      await downloadQrCode(surveySourceUrl(source.code, selectedVersion, language), surveySourceQrFileName(source.code, selectedVersion, language))
+      setNotice(`Đã tải mã QR ${languageName(language)} ${linkLabel} của nguồn “${source.name}”.`)
     } catch {
       setNotice('Không thể tạo mã QR. Vui lòng thử lại.')
     }
@@ -159,7 +174,7 @@ export function SurveySourcesPage({ canEdit, onShowSubmissions, tabs }: { canEdi
         setNotice(`Đã lưu nguồn “${values.name}”.`)
       } else {
         await createSurveySource(values)
-        setNotice(`Đã tạo nguồn “${values.name}”. Bấm Sao chép link hoặc Tải mã QR để gửi cho bên đi mời.`)
+        setNotice(`Đã tạo nguồn “${values.name}”. Bấm Sao chép link hoặc Tải mã QR (Tiếng Việt hoặc English) để gửi cho bên đi mời.`)
       }
       closeDialogs()
       await load()
@@ -240,7 +255,10 @@ export function SurveySourcesPage({ canEdit, onShowSubmissions, tabs }: { canEdi
           <CustomSelect label="Quý" onChange={setSelectedVersion} options={quarterOptions} value={selectedVersion} />
         </div>
         <p className="quarter-help survey-sources-link-help">
-          Số bài nộp, lần nộp gần nhất và danh sách bên dưới chỉ tính {linkLabel}; dòng “Tất cả quý” là tổng mọi quý. Link và mã QR bên dưới mở thẳng phần giới thiệu khảo sát {linkLabel}. Link và mã QR đã gửi trước đây (không ghi quý) vẫn mở {defaultLinkLabel}, giống hệt link {defaultLinkLabel} ở đây.
+          Số bài nộp, lần nộp gần nhất và danh sách bên dưới chỉ tính {linkLabel}; dòng “Tất cả quý” là tổng mọi quý. Link và mã QR bên dưới mở thẳng phần giới thiệu khảo sát {linkLabel}. Link và mã QR đã gửi trước đây (không ghi quý) vẫn mở {defaultLinkLabel} bằng tiếng Việt, giống hệt link Tiếng Việt {defaultLinkLabel} ở đây.
+        </p>
+        <p className="quarter-help survey-sources-link-help">
+          Mỗi nguồn có 2 link và 2 mã QR: <strong>Tiếng Việt</strong> mở khảo sát bằng tiếng Việt, <strong>English</strong> mở bằng tiếng Anh. Người làm vẫn tự đổi được ngôn ngữ trên trang. Số “Tiếng Việt” và “English” dưới số bài nộp đếm theo ngôn ngữ lúc nộp bài.
         </p>
 
         {notice ? (
@@ -289,20 +307,29 @@ export function SurveySourcesPage({ canEdit, onShowSubmissions, tabs }: { canEdi
                   </small>
                 </div>
                 <div className="survey-source-link">
-                  <a href={surveySourceUrl(source.code, selectedVersion)} rel="noreferrer" target="_blank">{surveySourceUrl(source.code, selectedVersion)}</a>
-                  <div className="survey-source-link-actions">
-                    <button className="mini-link-button" onClick={() => void copyLink(source)} type="button">
-                      <Copy aria-hidden="true" size={14} />
-                      <span>Sao chép link</span>
-                    </button>
-                    <button className="mini-link-button" onClick={() => void downloadQr(source)} type="button">
-                      <QrCode aria-hidden="true" size={14} />
-                      <span>Tải mã QR</span>
-                    </button>
-                  </div>
+                  {SOURCE_LINK_LANGUAGES.map(({ label, language, name }) => {
+                    const url = surveySourceUrl(source.code, selectedVersion, language)
+                    return (
+                      <div className="survey-source-link-lang" key={language}>
+                        <span className={`language-badge is-${language}`}>{label}</span>
+                        <a href={url} rel="noreferrer" target="_blank">{url}</a>
+                        <div className="survey-source-link-actions">
+                          <button aria-label={`Sao chép link ${name} của nguồn ${source.name}`} className="mini-link-button" onClick={() => void copyLink(source, language)} type="button">
+                            <Copy aria-hidden="true" size={14} />
+                            <span>Sao chép link</span>
+                          </button>
+                          <button aria-label={`Tải mã QR ${name} của nguồn ${source.name}`} className="mini-link-button" onClick={() => void downloadQr(source, language)} type="button">
+                            <QrCode aria-hidden="true" size={14} />
+                            <span>Tải mã QR</span>
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  })}
                 </div>
                 <div className="survey-source-count">
                   <strong>{formatNumber(source.submissionCount)}</strong>
+                  <LanguageCounts counts={source.submissionCountsByLanguage} />
                   <AllQuartersCount total={source.totalSubmissionCount} />
                   <button className="survey-source-view" onClick={() => onShowSubmissions(source.id, selectedVersion)} type="button">
                     <Eye aria-hidden="true" size={14} />
@@ -353,6 +380,7 @@ export function SurveySourcesPage({ canEdit, onShowSubmissions, tabs }: { canEdi
               <div />
               <div className="survey-source-count">
                 <strong>{formatNumber(data.unattributedSubmissions)}</strong>
+                <LanguageCounts counts={data.unattributedByLanguage} />
                 <AllQuartersCount total={Object.values(data.unattributedByVersion).reduce((sum, count) => sum + count, 0)} />
                 <button className="survey-source-view" onClick={() => onShowSubmissions('none', selectedVersion)} type="button">
                   <Eye aria-hidden="true" size={14} />

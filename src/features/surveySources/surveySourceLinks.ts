@@ -8,15 +8,28 @@ export const SURVEY_SOURCE_CODE_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?
 // (they were made for the 2026Q4 campaign). Same value as on the landing page.
 export const SOURCE_LINK_DEFAULT_VERSION = '2026Q4'
 
-// Survey link of a source for one quarter. entry=qr opens that quarter's intro screen directly,
-// with a fresh session. The 2026Q4 link keeps the form already printed on ads and QR codes.
-export function surveySourceUrl(code: string, surveyVersion: string) {
+// Each source has a link (and QR code) per language: the survey opens in that language, and the
+// respondent can still switch on the page. The Vietnamese link has no lang: every link and QR
+// code shared before there were two is the Vietnamese one, and the survey opens a source link
+// without lang in Vietnamese.
+export type SourceLinkLanguage = 'vi' | 'en'
+
+export const SOURCE_LINK_LANGUAGES: ReadonlyArray<{ language: SourceLinkLanguage; label: string; name: string }> = [
+  { label: 'Tiếng Việt', language: 'vi', name: 'tiếng Việt' },
+  { label: 'English', language: 'en', name: 'tiếng Anh' },
+]
+
+// Survey link of a source for one quarter and language. entry=qr opens that quarter's intro
+// screen directly, with a fresh session. The 2026Q4 Vietnamese link keeps the form already
+// printed on ads and QR codes.
+export function surveySourceUrl(code: string, surveyVersion: string, language: SourceLinkLanguage) {
   const quarter = surveyVersion === SOURCE_LINK_DEFAULT_VERSION ? '' : `&q=${encodeURIComponent(surveyVersion)}`
-  return getLandingUrl(`/survey?entry=qr&src=${encodeURIComponent(code)}${quarter}`)
+  const lang = language === 'en' ? '&lang=en' : ''
+  return getLandingUrl(`/survey?entry=qr&src=${encodeURIComponent(code)}${quarter}${lang}`)
 }
 
-export function surveySourceQrFileName(code: string, surveyVersion: string) {
-  return `ma-qr-khao-sat-${code}-${surveyVersion}.png`
+export function surveySourceQrFileName(code: string, surveyVersion: string, language: SourceLinkLanguage) {
+  return `ma-qr-khao-sat-${code}-${surveyVersion}-${language}.png`
 }
 
 // "2026Q3" -> "Q3/2026".
