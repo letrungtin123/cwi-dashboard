@@ -1,16 +1,20 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Copy, ExternalLink, Link2, QrCode } from 'lucide-react'
 import { copyText, downloadQrCode } from '@/lib/shareLink'
 
 type PublicLinkBarProps = {
+  // Shown after the title, e.g. the language of the link.
+  badge?: ReactNode
   copiedMessage: string
+  // Spoken name of the link when several bars share a title (defaults to the title).
+  linkName?: string
   openLabel: string
   qrFileName: string
   title: string
   url: string
 }
 
-export function PublicLinkBar({ copiedMessage, openLabel, qrFileName, title, url }: PublicLinkBarProps) {
+export function PublicLinkBar({ badge, copiedMessage, linkName, openLabel, qrFileName, title, url }: PublicLinkBarProps) {
   const [actionStatus, setActionStatus] = useState('')
   const [isGeneratingQr, setIsGeneratingQr] = useState(false)
 
@@ -40,7 +44,7 @@ export function PublicLinkBar({ copiedMessage, openLabel, qrFileName, title, url
       <div className="event-registration-link-copy">
         <span className="event-registration-link-icon"><Link2 aria-hidden="true" size={18} /></span>
         <div>
-          <strong>{title}</strong>
+          <strong className="event-registration-link-title">{title}{badge}</strong>
           <a className="event-registration-link-url" href={url}>{url}</a>
         </div>
       </div>
@@ -53,7 +57,7 @@ export function PublicLinkBar({ copiedMessage, openLabel, qrFileName, title, url
           <QrCode aria-hidden="true" size={17} />
           <span>{isGeneratingQr ? 'Đang tạo...' : 'Tải mã QR'}</span>
         </button>
-        <button aria-label={`Sao chép ${title.toLowerCase()}`} className="event-registration-copy-link" data-tooltip="Sao chép link" onClick={() => void copyUrl()} type="button">
+        <button aria-label={`Sao chép ${(linkName ?? title).toLowerCase()}`} className="event-registration-copy-link" data-tooltip="Sao chép link" onClick={() => void copyUrl()} type="button">
           <Copy aria-hidden="true" size={17} />
         </button>
       </div>

@@ -16,14 +16,19 @@ export async function copyText(text: string) {
   if (!copied) throw new Error('copy_failed')
 }
 
-// Downloads a print-size PNG QR code for the link.
-export async function downloadQrCode(url: string, fileName: string) {
-  const dataUrl = await QRCode.toDataURL(url, {
+// PNG QR code of the link as a data URL, in the CWI navy used for every printed code.
+export function qrCodeDataUrl(url: string, width: number) {
+  return QRCode.toDataURL(url, {
     color: { dark: '#003d7c', light: '#ffffffff' },
     errorCorrectionLevel: 'M',
     margin: 2,
-    width: 1024,
+    width,
   })
+}
+
+// Downloads a print-size PNG QR code for the link.
+export async function downloadQrCode(url: string, fileName: string) {
+  const dataUrl = await qrCodeDataUrl(url, 1024)
   const anchor = document.createElement('a')
   anchor.download = fileName
   anchor.href = dataUrl

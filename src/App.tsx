@@ -52,6 +52,9 @@ export default function App() {
   const [submissionSourceFilter, setSubmissionSourceFilter] = useState('all')
   // 'all' or a survey quarter, e.g. '2026Q4'; "Xem danh sách" on a source also opens its quarter.
   const [submissionVersionFilter, setSubmissionVersionFilter] = useState('all')
+  // Set by "Xem danh sách" under a source's Roundtable count: the Roundtable list opens filtered
+  // by that source ('none' or a source id) and quarter. Cleared when the sidebar changes section.
+  const [roundtableFilter, setRoundtableFilter] = useState<{ quarter: string; sourceId: string } | null>(null)
   const [changingPassword, setChangingPassword] = useState(false)
 
   // A different account (or the same one after signing in again) starts from the default screen,
@@ -62,6 +65,7 @@ export default function App() {
     setSurveyTab('submissions')
     setSubmissionSourceFilter('all')
     setSubmissionVersionFilter('all')
+    setRoundtableFilter(null)
     setChangingPassword(false)
   }, [userId])
 
@@ -113,7 +117,14 @@ export default function App() {
   const surveyPage = surveyTab === 'quarters'
     ? <SurveyQuartersPage canEdit={canManageContent(user.role)} tabs={surveyTabs} />
     : surveyTab === 'sources'
-    ? <SurveySourcesPage canEdit={canManageContent(user.role)} onShowSubmissions={(sourceFilter, surveyVersion) => { setSubmissionSourceFilter(sourceFilter); setSubmissionVersionFilter(surveyVersion); setSurveyTab('submissions') }} tabs={surveyTabs} />
+    ? (
+      <SurveySourcesPage
+        canEdit={canManageContent(user.role)}
+        onShowRoundtable={(sourceId, quarter) => { setRoundtableFilter({ quarter, sourceId }); setActiveSection('roundtable') }}
+        onShowSubmissions={(sourceFilter, surveyVersion) => { setSubmissionSourceFilter(sourceFilter); setSubmissionVersionFilter(surveyVersion); setSurveyTab('submissions') }}
+        tabs={surveyTabs}
+      />
+    )
     : <SubmissionsPage onSourceFilterChange={setSubmissionSourceFilter} onSurveyVersionChange={setSubmissionVersionFilter} sourceFilter={submissionSourceFilter} surveyVersion={submissionVersionFilter} tabs={surveyTabs} />
 
   return (
@@ -122,11 +133,11 @@ export default function App() {
         activeSection={activeSection}
         onChangePassword={() => setChangingPassword(true)}
         onLogout={logout}
-        onSectionChange={setActiveSection}
+        onSectionChange={(section) => { setRoundtableFilter(null); setActiveSection(section) }}
         title={title}
         user={user}
       >
-        {activeSection === 'adminUsers' && isSuperadmin(user.role) ? <AdminUsersPage /> : activeSection === 'roundtable' ? <RoundtablePage /> : activeSection === 'webinar' ? <WebinarPage /> : activeSection === 'quarterlyReports' ? <QuarterlyReportsPage /> : activeSection === 'quarterlyReportDownloads' ? <QuarterlyReportDownloadsPage /> : activeSection === 'news' ? <Suspense fallback={<main className="dashboard-main"><p className="survey-sources-empty">Đang tải Tin tức...</p></main>}><NewsAdminPage canEdit={canManageContent(user.role)} /></Suspense> : surveyPage}
+        {activeSection === 'adminUsers' && isSuperadmin(user.role) ? <AdminUsersPage /> : activeSection === 'roundtable' ? <RoundtablePage initialFilter={roundtableFilter} key={roundtableFilter ? `${roundtableFilter.sourceId}:${roundtableFilter.quarter}` : 'all'} /> : activeSection === 'webinar' ? <WebinarPage /> : activeSection === 'quarterlyReports' ? <QuarterlyReportsPage /> : activeSection === 'quarterlyReportDownloads' ? <QuarterlyReportDownloadsPage /> : activeSection === 'news' ? <Suspense fallback={<main className="dashboard-main"><p className="survey-sources-empty">Đang tải Tin tức...</p></main>}><NewsAdminPage canEdit={canManageContent(user.role)} /></Suspense> : surveyPage}
       </DashboardShell>
       {changingPassword ? <ChangePasswordDialog onClose={() => setChangingPassword(false)} /> : null}
       <TooltipLayer />

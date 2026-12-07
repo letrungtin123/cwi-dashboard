@@ -32,6 +32,20 @@ export function surveySourceQrFileName(code: string, surveyVersion: string, lang
   return `ma-qr-khao-sat-${code}-${surveyVersion}-${language}.png`
 }
 
+// CEO Roundtable registration link: the CWI home page opens with the registration form of the
+// Roundtable open for registration. It has no quarter, so a link always opens the current
+// Roundtable. Like the survey links, the one without lang opens in Vietnamese. With a source code,
+// the registration is credited to that source.
+export function roundtableRegistrationUrl(language: SourceLinkLanguage, code?: string) {
+  const source = code ? `&src=${encodeURIComponent(code)}` : ''
+  const lang = language === 'en' ? '&lang=en' : ''
+  return getLandingUrl(`/?register=roundtable${source}${lang}`)
+}
+
+export function roundtableRegistrationQrFileName(language: SourceLinkLanguage, code?: string) {
+  return code ? `ma-qr-roundtable-${code}-${language}.png` : `ma-qr-dang-ky-roundtable-${language}.png`
+}
+
 // "2026Q3" -> "Q3/2026".
 export function shortQuarterLabel(surveyVersion: string) {
   const match = /^(\d{4})Q([1-4])$/.exec(surveyVersion)

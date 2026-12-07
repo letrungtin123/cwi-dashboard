@@ -145,6 +145,10 @@ export type RoundtableRegistrationListItem = {
   email: string
   fullName: string
   id: string
+  // Invitation source ("nguồn mời") credited for the registration; always null for Webinar.
+  invitationSource: { id: string; name: string } | null
+  // Language the registration form was shown in; null when not known (older rows, Webinar).
+  language: 'vi' | 'en' | null
   linkedSubmission: RoundtableSubmissionSummary | null
   phone: string | null
   position: string | null
@@ -178,6 +182,8 @@ export type RoundtableRegistrationFilters = {
   linkStatus?: RoundtableLinkStatus
   quarter?: string
   search?: string
+  // Roundtable only: a source id, or 'none' for registrations without one.
+  sourceId?: string
 }
 
 export type RoundtableEvent = {
@@ -241,13 +247,17 @@ export type SurveySource = {
   lastSubmittedAt: string | null
   name: string
   note: string | null
+  // CEO Roundtable registrations credited to this source, per Roundtable quarter.
+  roundtableCountsByQuarter: Record<string, RoundtableCounts>
   // In the selected survey quarter (every quarter when none is selected).
   submissionCount: number
   // submissionCount split by the language the survey was taken in.
   submissionCountsByLanguage: SubmissionCountsByLanguage
   // Per survey quarter, e.g. { "2026Q3": 2, "2026Q4": 5 }.
   submissionCountsByVersion: Record<string, number>
-  // In every quarter; a source can only be deleted while this is 0.
+  // Roundtable registrations in every quarter.
+  totalRoundtableCount: number
+  // In every quarter; a source can only be deleted while this and totalRoundtableCount are 0.
   totalSubmissionCount: number
   updatedAt: string
   updatedBy: AdminPerson | null
@@ -257,10 +267,17 @@ export type SurveySource = {
 // not the link that was opened).
 export type SubmissionCountsByLanguage = { en: number; vi: number }
 
+// Roundtable registrations by the language of the form. total also counts older registrations
+// whose language is not known, so it can be more than en + vi.
+export type RoundtableCounts = { en: number; total: number; vi: number }
+
 export type SurveySourceList = {
+  // The Roundtable open for registration: every Roundtable link opens it.
+  currentRoundtableQuarter: string
   items: SurveySource[]
   unattributedByLanguage: SubmissionCountsByLanguage
   unattributedByVersion: Record<string, number>
+  unattributedRoundtableByQuarter: Record<string, RoundtableCounts>
   unattributedSubmissions: number
 }
 

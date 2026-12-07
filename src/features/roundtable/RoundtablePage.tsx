@@ -7,10 +7,12 @@ import {
   ChevronRight,
   CircleAlert,
   FileText,
+  Languages,
   Link2,
   Mail,
   MessageCircleQuestion,
   Phone,
+  QrCode,
   RefreshCw,
   Search,
   UserCheck,
@@ -23,6 +25,7 @@ import {
   getWebinarRegistrationDetail,
   getWebinarRegistrationStats,
   listRoundtableRegistrationsPage,
+  listSurveySources,
   listWebinarRegistrationsPage,
 } from '@/lib/api'
 import { useAuth } from '@/features/auth/AuthProvider'
@@ -36,6 +39,7 @@ import { getLandingUrl } from '@/lib/landing'
 import { canManageContent } from '@/lib/roles'
 import { CustomSelect, type SelectOption } from '@/components/CustomSelect'
 import { TablePagination } from '@/components/TablePagination'
+import { roundtableRegistrationQrFileName, roundtableRegistrationUrl, SOURCE_LINK_LANGUAGES } from '@/features/surveySources/surveySourceLinks'
 import type {
   ExportFilters,
   RoundtableLinkStatus,
@@ -43,6 +47,7 @@ import type {
   RoundtableRegistrationFilters,
   RoundtableRegistrationListItem,
   RoundtableRegistrationStats,
+  SurveySource,
 } from '@/types'
 
 type LinkFilter = 'all' | RoundtableLinkStatus
@@ -69,14 +74,41 @@ function getLinkOptions(eventName: string): Array<SelectOption<LinkFilter>> {
   ]
 }
 
-function buildFilters(search: string, linkStatus: LinkFilter, quarter: string, limit: number, cursor: PageCursor): RoundtableRegistrationFilters {
+function buildFilters(search: string, linkStatus: LinkFilter, quarter: string, sourceFilter: string, limit: number, cursor: PageCursor): RoundtableRegistrationFilters {
   return {
     cursor: cursor ?? undefined,
     limit,
     linkStatus: linkStatus === 'all' ? undefined : linkStatus,
     quarter: quarter === 'all' ? undefined : quarter,
     search: search || undefined,
+    sourceId: sourceFilter === 'all' ? undefined : sourceFilter,
   }
+}
+
+// Invitation sources ("nguồn mời") shared with the survey; Roundtable only.
+function buildSourceOptions(sources: SurveySource[]): Array<SelectOption<string>> {
+  return [
+    { description: 'Không lọc theo nguồn mời', label: 'Tất cả nguồn', value: 'all' },
+    { description: 'Đăng ký qua link chung hoặc vào thẳng website', label: 'Không có nguồn mời', value: 'none' },
+    ...sources.map((source) => {
+      const total = formatNumber(source.totalRoundtableCount ?? 0)
+      return {
+        description: source.isActive ? `${total} đăng ký (mọi quý)` : `Đã ngưng · ${total} đăng ký (mọi quý)`,
+        label: source.name,
+        value: source.id,
+      }
+    }),
+  ]
+}
+
+// Language the registration form was shown in; nothing for older registrations (not recorded).
+function RegistrationLanguageBadge({ language }: { language: 'vi' | 'en' | null }) {
+  if (!language) return null
+  return (
+    <span className={`language-badge is-${language}`} title={language === 'en' ? 'Đăng ký bằng tiếng Anh' : 'Đăng ký bằng tiếng Việt'}>
+      {language === 'en' ? 'EN' : 'VI'}
+    </span>
+  )
 }
 
 // Roundtable quarters come from the stored registrations, newest first.
@@ -155,7 +187,12 @@ function DrawerSkeleton({ eventName }: { eventName: string }) {
 }
 
 
-function RoundtableTable({ items, onSelect }: { items: RoundtableRegistrationListItem[]; onSelect: (id: string) => void }) {
+function sourceLabel(item: RoundtableRegistrationListItem) {
+  return item.invitationSource?.name || 'Không có'
+}
+
+// showSource: Roundtable only (Webinar registrations have no invitation source or recorded language).
+function RoundtableTable({ items, onSelect, showSource }: { items: RoundtableRegistrationListItem[]; onSelect: (id: string) => void; showSource: boolean }) {
   return (
     <>
       <div className="table-wrap desktop-table roundtable-table">
@@ -181,7 +218,8 @@ function RoundtableTable({ items, onSelect }: { items: RoundtableRegistrationLis
                 </td>
                 <td>
                   <div className="stack-cell">
-                    {item.quarter ? <span>Quý: {item.quarter}</span> : null}
+                    {item.quarter ? <span className="roundtable-quarter-line">Quý: {item.quarter}{showSource ? <RegistrationLanguageBadge language={item.language} /> : null}</span> : null}
+                    {showSource ? <span>Nguồn mời: {sourceLabel(item)}</span> : null}
                     <span>Chức vụ: {displayText(item.position, 'Chưa nhập')}</span>
                     {item.phone ? <span>SĐT: {item.phone}</span> : null}
                     {item.companyName ? <span>Công ty: {item.companyName}</span> : null}
@@ -231,8 +269,10 @@ function RoundtableTable({ items, onSelect }: { items: RoundtableRegistrationLis
             </div>
             <div className="submission-card-statuses">
               <LinkBadge linked={Boolean(item.linkedSubmission)} />
+              {showSource ? <RegistrationLanguageBadge language={item.language} /> : null}
             </div>
             <p>{item.email}{item.quarter ? ` · Quý ${item.quarter}` : ''}</p>
+            {showSource ? <p>Nguồn mời: {sourceLabel(item)}</p> : null}
             {item.linkedSubmission ? <p>Khảo sát: {item.linkedSubmission.fullName} · {item.linkedSubmission.answersCount} câu</p> : <p>Chưa có lượt gửi khảo sát liên quan</p>}
             <time>{formatDateTime(item.registeredAt)}</time>
           </motion.article>
@@ -344,6 +384,18 @@ function RoundtableDetailDrawer({
                 <Link2 aria-hidden="true" size={16} />
                 <span>{linkedSubmission ? 'Đã khảo sát' : 'Đăng ký độc lập'}</span>
               </div>
+              {detail.quarter ? (
+                <div>
+                  <QrCode aria-hidden="true" size={16} />
+                  <span>Nguồn mời: <strong>{sourceLabel(detail)}</strong></span>
+                </div>
+              ) : null}
+              {detail.quarter ? (
+                <div>
+                  <Languages aria-hidden="true" size={16} />
+                  <span>Ngôn ngữ khi đăng ký: {detail.language === 'en' ? 'Tiếng Anh' : detail.language === 'vi' ? 'Tiếng Việt' : 'Không rõ'}</span>
+                </div>
+              ) : null}
             </section>
 
             {detail.speakerQuestion ? (
@@ -427,7 +479,8 @@ function RoundtableDetailDrawer({
   )
 }
 
-export function EventRegistrationPage({ kind }: { kind: EventRegistrationKind }) {
+// initialFilter: opened from "Xem danh sách" under a source's Roundtable count (Roundtable only).
+export function EventRegistrationPage({ initialFilter = null, kind }: { initialFilter?: { quarter: string; sourceId: string } | null; kind: EventRegistrationKind }) {
   const { user } = useAuth()
   const { eventName, eventTitle } = eventCopy[kind]
   const isRoundtable = kind === 'roundtable'
@@ -449,7 +502,10 @@ export function EventRegistrationPage({ kind }: { kind: EventRegistrationKind })
   const [draftSearch, setDraftSearch] = useState('')
   const [search, setSearch] = useState('')
   const [linkStatus, setLinkStatus] = useState<LinkFilter>('all')
-  const [quarter, setQuarter] = useState('all')
+  const [quarter, setQuarter] = useState(initialFilter?.quarter ?? 'all')
+  // 'all', 'none' or a source id; Roundtable only.
+  const [sourceFilter, setSourceFilter] = useState(initialFilter?.sourceId ?? 'all')
+  const [sources, setSources] = useState<SurveySource[]>([])
   const [pageSize, setPageSize] = useState(defaultPageSize)
   const [page, setPage] = useState(1)
   const [pageCursors, setPageCursors] = useState<Array<PageCursor>>([null])
@@ -479,13 +535,23 @@ export function EventRegistrationPage({ kind }: { kind: EventRegistrationKind })
   const cursor = pageCursors[page - 1] ?? null
   // The quarter filter exists for Roundtable only; Webinar registrations have no quarter.
   const selectedQuarter = isRoundtable && quarter !== 'all' ? quarter : undefined
-  const filters = useMemo(() => buildFilters(search, linkStatus, selectedQuarter ?? 'all', pageSize, cursor), [cursor, linkStatus, pageSize, search, selectedQuarter])
+  const selectedSource = isRoundtable ? sourceFilter : 'all'
+  const filters = useMemo(() => buildFilters(search, linkStatus, selectedQuarter ?? 'all', selectedSource, pageSize, cursor), [cursor, linkStatus, pageSize, search, selectedQuarter, selectedSource])
   const quarterOptions = useMemo(() => buildQuarterOptions(stats), [stats])
+  const sourceOptions = useMemo(() => buildSourceOptions(sources), [sources])
   const exportFilters = useMemo<ExportFilters>(() => ({
     linkStatus: linkStatus === 'all' ? undefined : linkStatus,
     quarter: selectedQuarter,
     search: search || undefined,
-  }), [linkStatus, search, selectedQuarter])
+    sourceId: selectedSource === 'all' ? undefined : selectedSource,
+  }), [linkStatus, search, selectedQuarter, selectedSource])
+
+  useEffect(() => {
+    if (!isRoundtable) return
+    listSurveySources().then((result) => setSources(result.items)).catch(() => {
+      // Without the list the filter still offers "Tất cả nguồn" and "Không có nguồn mời".
+    })
+  }, [isRoundtable])
 
   const loadStats = useCallback(async () => {
     try {
@@ -599,15 +665,35 @@ export function EventRegistrationPage({ kind }: { kind: EventRegistrationKind })
           </div>
         </div>
 
-        <PublicLinkBar
-          copiedMessage="Đã sao chép link đăng ký."
-          openLabel="Mở form"
-          qrFileName={`ma-qr-dang-ky-${kind}.png`}
-          title={`Link đăng ký ${eventName}`}
-          url={getLandingUrl(`/?register=${kind}`)}
-        />
+        {isRoundtable ? (
+          <>
+            {SOURCE_LINK_LANGUAGES.map(({ label, language, name }) => (
+              <PublicLinkBar
+                badge={<span className={`language-badge is-${language}`}>{label}</span>}
+                copiedMessage={`Đã sao chép link đăng ký ${name}.`}
+                key={language}
+                linkName={`Link đăng ký Roundtable ${name}`}
+                openLabel="Mở form"
+                qrFileName={roundtableRegistrationQrFileName(language)}
+                title="Link đăng ký Roundtable"
+                url={roundtableRegistrationUrl(language)}
+              />
+            ))}
+            <p className="quarter-help event-registration-link-help">
+              Link chung không tính cho nguồn mời nào. Link và mã QR riêng của từng bên đi mời nằm ở Khảo sát → Nguồn mời → Link và mã QR.
+            </p>
+          </>
+        ) : (
+          <PublicLinkBar
+            copiedMessage="Đã sao chép link đăng ký."
+            openLabel="Mở form"
+            qrFileName={`ma-qr-dang-ky-${kind}.png`}
+            title={`Link đăng ký ${eventName}`}
+            url={getLandingUrl(`/?register=${kind}`)}
+          />
+        )}
 
-        <div className={isRoundtable ? 'filter-bar roundtable-filter-bar has-quarter-filter' : 'filter-bar roundtable-filter-bar'}>
+        <div className={isRoundtable ? 'filter-bar roundtable-filter-bar has-quarter-filter has-source-filter' : 'filter-bar roundtable-filter-bar'}>
           <div className="search-box">
             <Search aria-hidden="true" size={18} />
             <input
@@ -619,12 +705,13 @@ export function EventRegistrationPage({ kind }: { kind: EventRegistrationKind })
             />
           </div>
           {isRoundtable ? <CustomSelect label="Quý" onChange={(next) => { setQuarter(next); setPage(1); setPageCursors([null]) }} options={quarterOptions} value={quarter} /> : null}
+          {isRoundtable ? <CustomSelect label="Nguồn mời" onChange={(next) => { setSourceFilter(next); setPage(1); setPageCursors([null]) }} options={sourceOptions} value={sourceFilter} /> : null}
           <CustomSelect label="Liên kết" onChange={(next) => { setLinkStatus(next); setPage(1); setPageCursors([null]) }} options={linkOptions} value={linkStatus} />
         </div>
 
         {isLoading ? <TableSkeleton eventName={eventName} /> : null}
         {!isLoading && (error || items.length === 0) ? <EmptyState emptyText="Chưa có dữ liệu phù hợp với bộ lọc hiện tại." emptyTitle={`Chưa có đăng ký ${eventName}`} error={error} onRetry={() => void loadPage()} /> : null}
-        {!isLoading && !error && items.length > 0 ? <RoundtableTable items={items} onSelect={setSelectedId} /> : null}
+        {!isLoading && !error && items.length > 0 ? <RoundtableTable items={items} onSelect={setSelectedId} showSource={isRoundtable} /> : null}
 
         {!isLoading && !error && items.length > 0 ? (
           <TablePagination
@@ -658,6 +745,6 @@ export function EventRegistrationPage({ kind }: { kind: EventRegistrationKind })
   )
 }
 
-export function RoundtablePage() {
-  return <EventRegistrationPage kind="roundtable" />
+export function RoundtablePage({ initialFilter = null }: { initialFilter?: { quarter: string; sourceId: string } | null }) {
+  return <EventRegistrationPage initialFilter={initialFilter} kind="roundtable" />
 }

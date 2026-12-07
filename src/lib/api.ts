@@ -198,6 +198,7 @@ function buildRoundtableQuery(filters: RoundtableRegistrationFilters) {
   if (filters.linkStatus) params.set('linkStatus', filters.linkStatus)
   if (filters.quarter) params.set('quarter', filters.quarter)
   if (filters.search) params.set('search', filters.search)
+  if (filters.sourceId) params.set('sourceId', filters.sourceId)
 
   return params.toString()
 }

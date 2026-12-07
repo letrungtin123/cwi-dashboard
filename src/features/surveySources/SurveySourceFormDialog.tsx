@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { X } from 'lucide-react'
 import { useDialogKeyboard } from '@/lib/useDialogKeyboard'
 import type { SurveySource } from '@/types'
-import { SOURCE_LINK_LANGUAGES, suggestSurveySourceCode, SURVEY_SOURCE_CODE_PATTERN, surveySourceUrl } from './surveySourceLinks'
+import { roundtableRegistrationUrl, SOURCE_LINK_LANGUAGES, suggestSurveySourceCode, SURVEY_SOURCE_CODE_PATTERN, surveySourceUrl } from './surveySourceLinks'
 
 export type SurveySourceFormValues = { code: string; name: string; note: string | null }
 
@@ -91,6 +91,17 @@ export function SurveySourceFormDialog({
                 <code>{surveySourceUrl(code, linkVersion, language)}</code>
               </div>
             )) : <code>Nhập tên hoặc mã để xem link</code>}
+            {codeValid ? (
+              <>
+                <span className="survey-source-link-preview-title">Link đăng ký CEO Roundtable của nguồn này</span>
+                {SOURCE_LINK_LANGUAGES.map(({ label, language }) => (
+                  <div className="survey-source-link-preview-line" key={language}>
+                    <span className={`language-badge is-${language}`}>{label}</span>
+                    <code>{roundtableRegistrationUrl(language, code)}</code>
+                  </div>
+                ))}
+              </>
+            ) : null}
           </div>
 
           {error ? <p className="report-delivery-error">{error}</p> : null}
