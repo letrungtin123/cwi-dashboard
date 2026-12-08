@@ -66,11 +66,17 @@ const searchDebounceMs = 350
 
 
 
-function getLinkOptions(eventName: string): Array<SelectOption<LinkFilter>> {
+// How a registration is matched to a survey: Roundtable by the same email in the same quarter,
+// Webinar by the same email. The status changes by itself when that survey is sent.
+function surveyMatchText(isRoundtable: boolean) {
+  return isRoundtable ? 'cùng email, cùng quý' : 'cùng email'
+}
+
+function getLinkOptions(isRoundtable: boolean): Array<SelectOption<LinkFilter>> {
   return [
     { description: 'Hiển thị toàn bộ đăng ký', label: 'Tất cả đăng ký', value: 'all' },
-    { description: 'Đăng ký đã có lượt gửi khảo sát', label: 'Đã khảo sát', value: 'linked' },
-    { description: `Đăng ký ${eventName} độc lập, chưa có lượt gửi khảo sát`, label: 'Đăng ký riêng', value: 'standalone' },
+    { description: `Người đăng ký đã gửi khảo sát (${surveyMatchText(isRoundtable)})`, label: 'Đã khảo sát', value: 'linked' },
+    { description: `Chưa gửi khảo sát (${surveyMatchText(isRoundtable)}). Tự chuyển sang “Đã khảo sát” khi họ gửi`, label: 'Chưa khảo sát', value: 'standalone' },
   ]
 }
 
@@ -133,7 +139,7 @@ function displayText(value: string | null | undefined, fallback = 'Chưa có d�
 function LinkBadge({ linked }: { linked: boolean }) {
   return (
     <span className={linked ? 'roundtable-link-badge is-linked' : 'roundtable-link-badge is-standalone'}>
-      {linked ? 'Đã khảo sát' : 'Đăng ký riêng'}
+      {linked ? 'Đã khảo sát' : 'Chưa khảo sát'}
     </span>
   )
 }
@@ -498,7 +504,7 @@ export function EventRegistrationPage({ initialFilter = null, kind }: { initialF
         },
     [kind],
   )
-  const linkOptions = useMemo(() => getLinkOptions(eventName), [eventName])
+  const linkOptions = useMemo(() => getLinkOptions(isRoundtable), [isRoundtable])
   const [draftSearch, setDraftSearch] = useState('')
   const [search, setSearch] = useState('')
   const [linkStatus, setLinkStatus] = useState<LinkFilter>('all')
@@ -640,9 +646,9 @@ export function EventRegistrationPage({ initialFilter = null, kind }: { initialF
         <StatsSkeleton label={`Đang tải thống kê ${eventName}`} />
       ) : (
         <section className="stats-grid" aria-label={`Thống kê ${eventName}`}>
-          <StatTile icon={<UsersRound aria-hidden="true" size={20} />} label="Tổng đăng ký" tooltip={`Tổng số lượt đăng ký ${eventTitle} đã được ghi nhận, gồm cả đăng ký riêng và đăng ký đã khảo sát.`} value={formatNumber(stats?.totalRegistrations ?? 0)} />
-          <StatTile icon={<Link2 aria-hidden="true" size={20} />} label="Đã khảo sát" tooltip={`Đăng ký ${eventName} đã có lượt gửi khảo sát trong hệ thống.`} value={formatNumber(stats?.linkedSubmissions ?? 0)} />
-          <StatTile icon={<UserCheck aria-hidden="true" size={20} />} label="Đăng ký riêng" tooltip={`Người dùng đã đăng ký ${eventName} nhưng chưa gửi khảo sát.`} value={formatNumber(stats?.standaloneRegistrations ?? 0)} />
+          <StatTile icon={<UsersRound aria-hidden="true" size={20} />} label="Tổng đăng ký" tooltip={`Tổng số lượt đăng ký ${eventTitle} đã được ghi nhận, gồm cả người đã khảo sát và chưa khảo sát.`} value={formatNumber(stats?.totalRegistrations ?? 0)} />
+          <StatTile icon={<Link2 aria-hidden="true" size={20} />} label="Đã khảo sát" tooltip={`Người đăng ký ${eventName} đã gửi khảo sát (${surveyMatchText(isRoundtable)}).`} value={formatNumber(stats?.linkedSubmissions ?? 0)} />
+          <StatTile icon={<UserCheck aria-hidden="true" size={20} />} label="Chưa khảo sát" tooltip={`Người đã đăng ký ${eventName} nhưng chưa gửi khảo sát (${surveyMatchText(isRoundtable)}). Khi họ gửi khảo sát, đăng ký tự chuyển sang “Đã khảo sát”.`} value={formatNumber(stats?.standaloneRegistrations ?? 0)} />
           <StatTile icon={<CalendarDays aria-hidden="true" size={20} />} label="Hôm nay" tooltip={`Số đăng ký ${eventName} được tạo từ đầu ngày hôm nay (tính theo giờ máy chủ).`} value={formatNumber(stats?.todayRegistrations ?? 0)} />
         </section>
       )}
@@ -706,7 +712,7 @@ export function EventRegistrationPage({ initialFilter = null, kind }: { initialF
           </div>
           {isRoundtable ? <CustomSelect label="Quý" onChange={(next) => { setQuarter(next); setPage(1); setPageCursors([null]) }} options={quarterOptions} value={quarter} /> : null}
           {isRoundtable ? <CustomSelect label="Nguồn mời" onChange={(next) => { setSourceFilter(next); setPage(1); setPageCursors([null]) }} options={sourceOptions} value={sourceFilter} /> : null}
-          <CustomSelect label="Liên kết" onChange={(next) => { setLinkStatus(next); setPage(1); setPageCursors([null]) }} options={linkOptions} value={linkStatus} />
+          <CustomSelect label="Trạng thái khảo sát" onChange={(next) => { setLinkStatus(next); setPage(1); setPageCursors([null]) }} options={linkOptions} value={linkStatus} />
         </div>
 
         {isLoading ? <TableSkeleton eventName={eventName} /> : null}
